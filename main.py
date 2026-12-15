@@ -3,7 +3,8 @@ import tkinter as tk
 from tkinter import ttk
 
 
-# Фиксированная палитра из 64 цветов: 4 уровня для каждого канала RGB.
+# Фиксированная палитра из 64 цветов:
+# 4 уровня для каждого из каналов красного, зелёного и синего.
 LEVELS = (0, 85, 170, 255)
 PALETTE = [
     f"#{r:02x}{g:02x}{b:02x}"
@@ -24,24 +25,38 @@ class ColorGridApp:
         controls = ttk.Frame(root, padding=10)
         controls.pack(fill="x")
 
-        ttk.Label(controls, text="Размер поля:").pack(side="left")
+        ttk.Label(controls, text="Размер поля:").grid(
+            row=0, column=0, sticky="w"
+        )
 
         self.size_var = tk.StringVar(value="50×50")
         size_menu = ttk.Combobox(
             controls,
             textvariable=self.size_var,
-            values=("10x10", "50×50", "100×100"),
+            values=tuple(f"{n}×{n}" for n in range(10, 101, 10)),
             state="readonly",
-            width=10,
+            width=9,
         )
-        size_menu.pack(side="left", padx=(8, 14))
+        size_menu.grid(row=0, column=1, padx=(8, 14))
         size_menu.bind("<<ComboboxSelected>>", self.on_size_changed)
+
+        ttk.Label(controls, text="Зерно:").grid(
+            row=0, column=2, sticky="w"
+        )
+
+        self.seed_var = tk.StringVar()
+        self.seed_entry = ttk.Entry(
+            controls,
+            textvariable=self.seed_var,
+            width=16,
+        )
+        self.seed_entry.grid(row=0, column=3, padx=(8, 14))
 
         ttk.Button(
             controls,
             text="Сгенерировать",
             command=self.generate,
-        ).pack(side="left")
+        ).grid(row=0, column=4)
 
         self.canvas = tk.Canvas(
             root,
@@ -52,23 +67,28 @@ class ColorGridApp:
         )
         self.canvas.pack(padx=10, pady=(0, 10))
 
-        self.colors = []
         self.generate()
 
     def on_size_changed(self, _event=None):
         self.generate()
 
     def generate(self):
-        size = 50 if self.size_var.get() == "50×50" else 100
-        self.colors = [
-            [random.choice(PALETTE) for _ in range(size)]
+        size = int(self.size_var.get().split("×")[0])
+        seed_text = self.seed_var.get().strip()
+
+        # Одинаковое введённое зерно и размер поля дают одинаковое поле.
+        # Если поле зерна пустое, используется новый случайный источник.
+        rng = random.Random(seed_text if seed_text else None)
+
+        colors = [
+            [rng.choice(PALETTE) for _ in range(size)]
             for _ in range(size)
         ]
-        self.draw_grid()
+        self.draw_grid(colors)
 
-    def draw_grid(self):
+    def draw_grid(self, colors):
         self.canvas.delete("all")
-        size = len(self.colors)
+        size = len(colors)
         cell_size = CANVAS_SIZE / size
 
         for row in range(size):
@@ -80,7 +100,7 @@ class ColorGridApp:
 
                 self.canvas.create_rectangle(
                     x1, y1, x2, y2,
-                    fill=self.colors[row][col],
+                    fill=colors[row][col],
                     outline="#777777",
                     width=0.35,
                 )
