@@ -22,6 +22,8 @@ class ColorGridApp:
         self.root.title("Случайная цветная сетка")
         self.root.resizable(False, False)
 
+        self.current_seed = None
+
         controls = ttk.Frame(root, padding=10)
         controls.pack(fill="x")
 
@@ -45,18 +47,32 @@ class ColorGridApp:
         )
 
         self.seed_var = tk.StringVar()
-        self.seed_entry = ttk.Entry(
+        ttk.Entry(
             controls,
             textvariable=self.seed_var,
             width=16,
-        )
-        self.seed_entry.grid(row=0, column=3, padx=(8, 14))
+        ).grid(row=0, column=3, padx=(8, 8))
+
+        ttk.Button(
+            controls,
+            text="Скопировать зерно",
+            command=self.copy_seed,
+        ).grid(row=0, column=4, padx=(0, 8))
+
+        ttk.Button(
+            controls,
+            text="По зерну",
+            command=self.generate_from_entry,
+        ).grid(row=0, column=5, padx=(0, 8))
 
         ttk.Button(
             controls,
             text="Сгенерировать",
-            command=self.generate,
-        ).grid(row=0, column=4)
+            command=self.generate_random,
+        ).grid(row=0, column=6)
+
+        self.status_var = tk.StringVar(value="")
+        ttk.Label(root, textvariable=self.status_var).pack()
 
         self.canvas = tk.Canvas(
             root,
@@ -67,24 +83,46 @@ class ColorGridApp:
         )
         self.canvas.pack(padx=10, pady=(0, 10))
 
-        self.generate()
+        self.generate_random()
 
     def on_size_changed(self, _event=None):
-        self.generate()
+        # Сохраняем текущее зерно при смене размера.
+        if self.current_seed is not None:
+            self.generate(self.current_seed)
 
-    def generate(self):
+    def generate_random(self):
+        # Новое случайное зерно при каждом нажатии.
+        seed = str(random.SystemRandom().getrandbits(64))
+        self.seed_var.set(seed)
+        self.generate(seed)
+
+    def generate_from_entry(self):
+        seed = self.seed_var.get().strip()
+        if not seed:
+            self.status_var.set("Введите зерно или нажмите «Сгенерировать».")
+            return
+
+        self.generate(seed)
+
+    def generate(self, seed):
+        self.current_seed = seed
         size = int(self.size_var.get().split("×")[0])
-        seed_text = self.seed_var.get().strip()
-
-        # Одинаковое введённое зерно и размер поля дают одинаковое поле.
-        # Если поле зерна пустое, используется новый случайный источник.
-        rng = random.Random(seed_text if seed_text else None)
+        rng = random.Random(seed)
 
         colors = [
             [rng.choice(PALETTE) for _ in range(size)]
             for _ in range(size)
         ]
         self.draw_grid(colors)
+        self.status_var.set("")
+
+    def copy_seed(self):
+        if self.current_seed is None:
+            return
+
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.current_seed)
+        self.status_var.set("Зерно текущего поля скопировано.")
 
     def draw_grid(self, colors):
         self.canvas.delete("all")
