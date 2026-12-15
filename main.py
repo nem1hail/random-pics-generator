@@ -3,8 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 
-# Фиксированная палитра из 64 цветов:
-# 4 уровня для каждого из каналов красного, зелёного и синего.
+# Фиксированная палитра из 64 цветов.
 LEVELS = (0, 85, 170, 255)
 PALETTE = [
     f"#{r:02x}{g:02x}{b:02x}"
@@ -14,6 +13,7 @@ PALETTE = [
 ]
 
 CANVAS_SIZE = 620
+MAX_HISTORY = 10
 
 
 class ColorGridApp:
@@ -23,6 +23,17 @@ class ColorGridApp:
         self.root.resizable(False, False)
 
         self.current_seed = None
+        self.seed_history = []
+
+        # Меню истории генераций.
+        menu_bar = tk.Menu(root)
+        self.history_menu = tk.Menu(menu_bar, tearoff=False)
+        menu_bar.add_cascade(
+            label="История генераций",
+            menu=self.history_menu,
+        )
+        root.config(menu=menu_bar)
+        self.update_history_menu()
 
         controls = ttk.Frame(root, padding=10)
         controls.pack(fill="x")
@@ -53,10 +64,11 @@ class ColorGridApp:
             width=16,
         ).grid(row=0, column=3, padx=(8, 8))
 
+
         ttk.Button(
             controls,
             text="Скопировать зерно",
-            command=self.copy_seed,
+            command=self.copy_current_seed,
         ).grid(row=0, column=4, padx=(0, 8))
 
         ttk.Button(
@@ -86,7 +98,7 @@ class ColorGridApp:
         self.generate_random()
 
     def on_size_changed(self, _event=None):
-        # Сохраняем текущее зерно при смене размера.
+        # При смене размера используем текущее зерно.
         if self.current_seed is not None:
             self.generate(self.current_seed)
 
@@ -106,17 +118,46 @@ class ColorGridApp:
 
     def generate(self, seed):
         self.current_seed = seed
+        self.seed_var.set(seed)
+
+        # Запоминаем каждую генерацию, включая повторное использование зерна.
+        self.seed_history.insert(0, seed)
+        del self.seed_history[MAX_HISTORY:]
+        self.update_history_menu()
+
         size = int(self.size_var.get().split("×")[0])
         rng = random.Random(seed)
-
         colors = [
             [rng.choice(PALETTE) for _ in range(size)]
             for _ in range(size)
         ]
+
         self.draw_grid(colors)
         self.status_var.set("")
 
-    def copy_seed(self):
+    def update_history_menu(self):
+        self.history_menu.delete(0, "end")
+
+        if not self.seed_history:
+            self.history_menu.add_command(
+                label="История пуста",
+                state="disabled",
+            )
+            return
+
+        for index, seed in enumerate(self.seed_history, start=1):
+            self.history_menu.add_command(
+                label=f"{index}. {seed}",
+                command=lambda value=seed: self.copy_history_seed(value),
+            )
+
+    def copy_history_seed(self, seed):
+        self.seed_var.set(seed)
+        self.root.clipboard_clear()
+        self.root.clipboard_append(seed)
+        self.status_var.set("Зерно из истории скопировано.")
+
+    def copy_current_seed(self):
         if self.current_seed is None:
             return
 
